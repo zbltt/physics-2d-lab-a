@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>惠斯通电桥测电阻 · 2D 物理实验交互演示</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: rgba(17, 22, 33, 0.88);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e6edf7;
+    --sub: #94a3b8;
+    --cyan: #56ccf2;
+    --gold: #e5c07b;
+    --amber: #f2994a;
+    --emerald: #34d399;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, sans-serif;
+    user-select: none;
+  }
+  .app {
+    position: relative; width: 100vw; height: 100vh;
+    background: radial-gradient(circle at 38% 36%, #141b2b 0%, #0b0e14 70%);
+  }
+  #stage { width: 100%; height: 100%; display: block; }
+
+  .topbar {
+    position: absolute; top: 14px; left: 18px; right: 316px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none; z-index: 10;
+  }
+  .title-block { pointer-events: auto; }
+  .eyebrow { font-size: 11px; letter-spacing: 0.12em; color: var(--cyan); font-weight: 600; margin-bottom: 3px; }
+  .title { font-size: 20px; font-weight: 700; color: var(--text); }
+  .subtitle { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+  .actions { display: flex; gap: 8px; pointer-events: auto; }
+  .btn {
+    border: 1px solid var(--border); background: rgba(20, 27, 40, 0.86);
+    color: var(--text); padding: 7px 14px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.18s;
+    backdrop-filter: blur(10px);
+  }
+  .btn:hover { border-color: rgba(86, 204, 242, 0.55); background: rgba(30, 41, 59, 0.92); }
+  .btn.primary { background: rgba(86, 204, 242, 0.16); border-color: rgba(86, 204, 242, 0.55); color: #d6f5ff; }
+  .btn.active { background: rgba(52, 211, 153, 0.22); border-color: rgba(52, 211, 153, 0.7); color: #a7f3d0; }
+  .btn.rec-active { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.8); color: #fecaca; }
+
+  .subtitle-banner {
+    position: absolute; top: 68px; left: 50%; transform: translateX(-56%);
+    background: rgba(11, 14, 20, 0.84); border: 1px solid rgba(86, 204, 242, 0.32);
+    color: #dbeafe; font-size: 12.5px; padding: 6px 16px; border-radius: 999px;
+    backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.25s;
+    pointer-events: none; z-index: 12; white-space: nowrap;
+  }
+  .subtitle-banner.show { opacity: 1; }
+
+  .panel {
+    position: absolute; top: 14px; right: 14px; bottom: 14px; width: 292px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; backdrop-filter: blur(14px);
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    overflow-y: auto; z-index: 15; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .panel-title { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+  .badge {
+    font-size: 10px; font-family: ui-monospace, Consolas, monospace;
+    color: var(--emerald); background: rgba(52, 211, 153, 0.12);
+    padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(52, 211, 153, 0.28);
+  }
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card {
+    background: rgba(11, 14, 20, 0.65); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .card-label { font-size: 10.5px; color: var(--sub); margin-bottom: 3px; }
+  .card-val {
+    font-size: 15px; font-weight: 700; color: var(--text);
+    font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace;
+  }
+  .sec-title { font-size: 11px; font-weight: 600; color: var(--sub); letter-spacing: 0.06em; }
+  .ctrl { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-row { display: flex; justify-content: space-between; font-size: 12px; }
+  .ctrl-val { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--gold); font-weight: 600; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    background: rgba(148, 163, 184, 0.22); border-radius: 999px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--cyan); border: 2px solid #0b0e14; cursor: pointer;
+    box-shadow: 0 0 8px rgba(86, 204, 242, 0.65);
+  }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chip {
+    border: 1px solid var(--border); background: rgba(15, 23, 42, 0.72);
+    color: var(--sub); font-size: 11px; padding: 6px 4px; border-radius: 7px;
+    cursor: pointer; text-align: center; transition: 0.15s;
+  }
+  .chip:hover { color: var(--text); border-color: rgba(86, 204, 242, 0.45); }
+  .chip.active { background: rgba(86, 204, 242, 0.18); border-color: var(--cyan); color: #e0f7ff; font-weight: 600; }
+
+  .formula-box {
+    margin-top: auto; background: rgba(11, 14, 20, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px;
+    padding: 9px 11px; font-size: 11.5px; color: var(--sub); line-height: 1.5;
+  }
+  .formula-main {
+    font-family: "Cambria Math", Georgia, serif; font-size: 15px;
+    color: var(--text); font-weight: 600; margin-bottom: 3px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <canvas id="stage"></canvas>
+
+  <div class="topbar">
+    <div class="title-block">
+      <div class="eyebrow">电磁学实验 · 直流电桥零示法精密测电阻</div>
+      <div class="title">惠斯通电桥测电阻</div>
+      <div class="subtitle">调节比例臂与比较臂电阻 R_s，使检流计指针严格指零 (I_g = 0) 读出待测电阻 R_x</div>
+    </div>
+    <div class="actions">
+      <button id="btn-demo" class="btn primary">▶ 自动演示</button>
+      <button id="btn-record" class="btn">● 录制演示视频</button>
+    </div>
+  </div>
+
+  <div id="demo-sub" class="subtitle-banner">演示准备中…</div>
+
+  <aside class="panel">
+    <div class="panel-head">
+      <span class="panel-title">电桥面板控制</span>
+      <span id="status-badge" class="badge">调平衡中</span>
+    </div>
+
+    <div class="readouts">
+      <div class="card">
+        <div class="card-label">检流计电流 I_g</div>
+        <div id="val-ig" class="card-val" style="color:var(--amber);">+142.3 μA</div>
+      </div>
+      <div class="card">
+        <div class="card-label">桥路电位差 U_BD</div>
+        <div id="val-ubd" class="card-val">+0.412 V</div>
+      </div>
+      <div class="card">
+        <div class="card-label">测算值 (R₁/R₂)R_s</div>
+        <div id="val-rxest" class="card-val" style="color:var(--cyan);">90.0 Ω</div>
+      </div>
+      <div class="card">
+        <div class="card-label">样品真值 R_x</div>
+        <div id="val-rxtrue" class="card-val" style="color:var(--emerald);">148.5 Ω</div>
+      </div>
+    </div>
+
+    <div class="sec-title">待测样品选择</div>
+    <div class="presets" id="sample-chips">
+      <button class="chip active" data-rx="148.5">样品 A</button>
+      <button class="chip" data-rx="62.4">样品 B</button>
+      <button class="chip" data-rx="385.0">样品 C</button>
+    </div>
+
+    <div class="sec-title">比例臂倍率 k = R₁ / R₂</div>
+    <div class="presets" id="ratio-chips">
+      <button class="chip" data-k="0.1">× 0.1</button>
+      <button class="chip active" data-k="1">× 1</button>
+      <button class="chip" data-k="10">× 10</button>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>比较臂粗调 R_s</span><span id="lbl-rs" class="ctrl-val">90.0 Ω</span></div>
+      <input id="sl-rs" type="range" min="10" max="900" step="1" value="90" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>比较臂微调 ΔR_s</span><span id="lbl-fine" class="ctrl-val">0.0 Ω</span></div>
+      <input id="sl-fine" type="range" min="-5.0" max="5.0" step="0.1" value="0" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>直流桥源电压 E</span><span id="lbl-E" class="ctrl-val">6.0 V</span></div>
+      <input id="sl-E" type="range" min="2.0" max="12.0" step="0.5" value="6.0" />
+    </div>
+
+    <button id="btn-autobal" class="btn primary" style="justify-content:center;">◎ 一键自动调平电桥</button>
+
+    <div class="formula-box">
+      <div class="formula-main">R_x = (R₁ / R₂) · R_s</div>
+      <div>当 B、D 两点等电位（I_g = 0）时电桥平衡；合理选取比例臂倍率可使有效数字读数更精确。</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  const state = {
+    Rx: 148.5,       // true unknown resistance (Ohm)
+    ratio: 1.0,      // R1 / R2
+    R2: 100.0,       // Ohm
+    RsCoarse: 90.0,
+    RsFine: 0.0,
+    E: 6.0,          // V
+    Rg: 50.0,        // Galvanometer internal resistance
+    needleAngle: 0,  // smoothed display angle (-1..+1)
+    flowPhase: 0,
+    autoBalanceTarget: null,
+  };
+
+  function getRs() { return Math.max(0.5, state.RsCoarse + state.RsFine); }
+  function getR1() { return state.R2 * state.ratio; }
+
+  // Exact Thevenin solution for Wheatstone bridge
+  function solveBridge(RsOverride) {
+    const R1 = getR1(), R2 = state.R2, Rx = state.Rx;
+    const Rs = typeof RsOverride === 'number' ? RsOverride : getRs();
+    const VB = state.E * (R2 / (R1 + R2));
+    const VD = state.E * (Rs / (Rx + Rs));
+    const Ubd = VB - VD; // Positive when Rs too small (VD < VB) -> current flows B -> D
+    const Rth = (R1 * R2) / (R1 + R2) + (Rx * Rs) / (Rx + Rs);
+    const Ig = Ubd / (Rth + state.Rg); // Ampere
+    const IgMicro = Ig * 1e6; // micro-Ampere
+    const RxEst = state.ratio * Rs;
+    const balanced = Math.abs(IgMicro) < 25; // tight zero window on high-sensitivity meter
+    return { R1, R2, Rx, Rs, VB, VD, Ubd, Ig, IgMicro, RxEst, balanced };
+  }
+
+  const slRs = document.getElementById('sl-rs');
+  const slFine = document.getElementById('sl-fine');
+  const slE = document.getElementById('sl-E');
+  const lblRs = document.getElementById('lbl-rs');
+  const lblFine = document.getElementById('lbl-fine');
+  const lblE = document.getElementById('lbl-E');
+  const valIg = document.getElementById('val-ig');
+  const valUbd = document.getElementById('val-ubd');
+  const valRxEst = document.getElementById('val-rxest');
+  const valRxTrue = document.getElementById('val-rxtrue');
+  const statusBadge = document.getElementById('status-badge');
+  const btnAutobal = document.getElementById('btn-autobal');
+  const btnDemo = document.getElementById('btn-demo');
+  const btnRecord = document.getElementById('btn-record');
+  const demoSub = document.getElementById('demo-sub');
+
+  const sampleChips = Array.from(document.querySelectorAll('#sample-chips .chip'));
+  const ratioChips = Array.from(document.querySelectorAll('#ratio-chips .chip'));
+
+  function syncUI() {
+    slRs.value = Math.round(state.RsCoarse);
+    slFine.value = state.RsFine.toFixed(1);
+    slE.value = state.E.toFixed(1);
+    lblRs.textContent = `${getRs().toFixed(1)} Ω`;
+    lblFine.textContent = `${state.RsFine >= 0 ? '+' : ''}${state.RsFine.toFixed(1)} Ω`;
+    lblE.textContent = `${state.E.toFixed(1)} V`;
+    sampleChips.forEach(c => c.classList.toggle('active', Math.abs(parseFloat(c.dataset.rx) - state.Rx) < 0.2));
+    ratioChips.forEach(c => c.classList.toggle('active', Math.abs(parseFloat(c.dataset.k) - state.ratio) < 0.01));
+  }
+
+  slRs.addEventListener('input', () => { state.autoBalanceTarget = null; state.RsCoarse = parseFloat(slRs.value); syncUI(); });
+  slFine.addEventListener('input', () => { state.autoBalanceTarget = null; state.RsFine = parseFloat(slFine.value); syncUI(); });
+  slE.addEventListener('input', () => { state.E = parseFloat(slE.value); syncUI(); });
+  sampleChips.forEach(c => c.addEventListener('click', () => {
+    state.autoBalanceTarget = null;
+    state.Rx = parseFloat(c.dataset.rx);
+    syncUI();
+  }));
+  ratioChips.forEach(c => c.addEventListener('click', () => {
+    state.autoBalanceTarget = null;
+    state.ratio = parseFloat(c.dataset.k);
+    syncUI();
+  }));
+  btnAutobal.addEventListener('click', () => {
+    const target = state.Rx / state.ratio;
+    state.autoBalanceTarget = Math.min(900, Math.max(10, target));
+  });
+
+  // 16s Auto-Demo
+  let demoRunning = false, demoStart = 0;
+  function startDemo() {
+    demoRunning = true; demoStart = performance.now();
+    state.autoBalanceTarget = null;
+    state.Rx = 148.5; state.ratio = 1.0; state.RsCoarse = 80; state.RsFine = 0; state.E = 6.0;
+    syncUI();
+    btnDemo.classList.add('active'); btnDemo.textContent = '■ 演示运行中';
+    demoSub.classList.add('show');
+  }
+  function stopDemo() {
+    demoRunning = false;
+    btnDemo.classList.remove('active'); btnDemo.textContent = '▶ 自动演示';
+    demoSub.classList.remove('show');
+  }
+  btnDemo.addEventListener('click', () => demoRunning ? stopDemo() : startDemo());
+
+  function setRsExact(val) {
+    state.RsCoarse = Math.floor(val);
+    state.RsFine = Number((val - state.RsCoarse).toFixed(1));
+  }
+
+  function updateDemo(now) {
+    if (!demoRunning) return;
+    const t = (now - demoStart) / 1000;
+    if (t >= 16.0) { stopDemo(); return; }
+    if (t < 4.5) {
+      state.Rx = 148.5; state.ratio = 1.0;
+      const p = Math.min(1, t / 3.4);
+      const ease = p * p * (3 - 2 * p);
+      setRsExact(80 + (148.5 - 80) * ease);
+      demoSub.textContent = '阶段 1/4 · 样品 A (148.5 Ω)：调节比较臂 R_s 逼近 148.5 Ω，检流计指针归零锁止';
+    } else if (t < 8.5) {
+      state.Rx = 148.5; state.ratio = 1.0;
+      const u = (t - 4.5) / 4.0;
+      const rs = u < 0.5 ? 148.5 + 95 * (u * 2) : 243.5 - 95 * ((u - 0.5) * 2);
+      setRsExact(rs);
+      demoSub.textContent = '阶段 2/4 · 过调 R_s > R_x：桥路电位差反号，检流计电流反向偏转后回调平衡';
+    } else if (t < 12.5) {
+      state.Rx = 62.4; state.ratio = 0.1;
+      const p = Math.min(1, (t - 8.5) / 3.0);
+      const ease = p * p * (3 - 2 * p);
+      setRsExact(420 + (624.0 - 420) * ease);
+      demoSub.textContent = '阶段 3/4 · 样品 B (62.4 Ω) 切换比例臂 ×0.1：R_s = 624.0 Ω 平衡，提升有效数字精度';
+    } else {
+      state.Rx = 385.0; state.ratio = 1.0;
+      const p = Math.min(1, (t - 12.5) / 2.6);
+      const ease = p * p * (3 - 2 * p);
+      setRsExact(240 + (385.0 - 240) * ease);
+      demoSub.textContent = '阶段 4/4 · 样品 C (385.0 Ω) 比例臂 ×1 自动调平：验证 R_x = (R₁ / R₂)·R_s';
+    }
+    syncUI();
+  }
+
+  let recorder = null, chunks = [];
+  btnRecord.addEventListener('click', () => {
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    try {
+      recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm;codecs=vp9' });
+    } catch {
+      recorder = new MediaRecorder(canvas.captureStream(30));
+    }
+    chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const url = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'exp_a3_wheatstone.webm'; a.click();
+      URL.revokeObjectURL(url);
+      btnRecord.classList.remove('rec-active'); btnRecord.textContent = '● 录制演示视频';
+    };
+    recorder.start();
+    btnRecord.classList.add('rec-active'); btnRecord.textContent = '■ 停止录制';
+    startDemo();
+    setTimeout(() => { if (recorder && recorder.state === 'recording') recorder.stop(); }, 16200);
+  });
+
+  let W = 1280, H = 720, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function drawResistor(x1, y1, x2, y2, label, valStr, accentColor) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const len = Math.hypot(x2 - x1, y2 - y1);
+
+    ctx.save();
+    // Wire line
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+    // Animated current dots along branch
+    const count = 4;
+    for (let i = 0; i < count; i++) {
+      const u = ((i / count) + state.flowPhase * 0.45) % 1;
+      const px = x1 + (x2 - x1) * u;
+      const py = y1 + (y2 - y1) * u;
+      ctx.fillStyle = 'rgba(86, 204, 242, 0.72)';
+      ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Resistor body box
+    ctx.translate(mx, my);
+    ctx.rotate(ang);
+    ctx.fillStyle = '#182132';
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-34, -13, 68, 26, 5); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Upright label pill
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    const off = (my < H * 0.37) ? -34 : 34;
+    const lx = mx + nx * (nx * (mx - 270) > 0 ? Math.abs(off) : -Math.abs(off)) * 0.4;
+    const ly = my + (my < 290 ? -28 : 34);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = accentColor;
+    ctx.font = '700 12px ui-monospace, Consolas, monospace';
+    ctx.fillText(label, mx + (mx < 270 ? -56 : 56), my - 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 11.5px ui-monospace, Consolas, monospace';
+    ctx.fillText(valStr, mx + (mx < 270 ? -56 : 56), my + 12);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    const stageW = W - 316;
+    const sol = solveBridge();
+
+    // Top row: Left = Diamond Bridge Schematic, Right = Precision Analog Galvanometer
+    const topY = 104, topH = H - 318;
+    const leftW = Math.round((stageW - 48) * 0.58);
+    const rightX = 24 + leftW + 12;
+    const rightW = stageW - 36 - leftW - 12;
+
+    // 1. Bridge Card
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 18, 28, 0.82)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(24, topY, leftW, topH, 12); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 12px "Microsoft YaHei UI", sans-serif';
+    ctx.fillText('惠斯通电桥回路拓扑', 38, topY + 24);
+
+    const cx = 24 + leftW / 2;
+    const cy = topY + topH / 2 + 8;
+    const rx = Math.min(138, leftW * 0.27);
+    const ry = Math.min(118, topH * 0.33);
+
+    const A = { x: cx, y: cy - ry }; // Top (+E)
+    const C = { x: cx, y: cy + ry }; // Bottom (GND)
+    const B = { x: cx - rx, y: cy }; // Left node
+    const D = { x: cx + rx, y: cy }; // Right node
+
+    // Outer power supply loop (left side)
+    const srcX = 56;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y); ctx.lineTo(srcX, A.y); ctx.lineTo(srcX, cy - 12);
+    ctx.moveTo(srcX, cy + 12); ctx.lineTo(srcX, C.y); ctx.lineTo(C.x, C.y);
+    ctx.stroke();
+
+    // DC Battery symbol
+    ctx.strokeStyle = '#e5c07b'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(srcX - 14, cy - 12); ctx.lineTo(srcX + 14, cy - 12); ctx.stroke();
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(srcX - 8, cy + 12); ctx.lineTo(srcX + 8, cy + 12); ctx.stroke();
+    ctx.fillStyle = '#e5c07b';
+    ctx.font = '600 11px ui-monospace, Consolas, monospace';
+    ctx.fillText(`E=${state.E.toFixed(1)}V`, srcX - 16, cy + 32);
+
+    // 4 Bridge Arms: A->B (R1), B->C (R2), A->D (Rx), D->C (Rs)
+    drawResistor(A.x, A.y, B.x, B.y, 'R₁', `${sol.R1.toFixed(0)} Ω`, '#56ccf2');
+    drawResistor(B.x, B.y, C.x, C.y, 'R₂', `${sol.R2.toFixed(0)} Ω`, '#56ccf2');
+    drawResistor(A.x, A.y, D.x, D.y, 'R_x', `待测样品`, '#34d399');
+    drawResistor(D.x, D.y, C.x, C.y, 'R_s', `${sol.Rs.toFixed(1)} Ω`, '#e5c07b');
+
+    // Center Bridge Wire B <-> D with Galvanometer symbol G
+    ctx.strokeStyle = sol.balanced ? '#34d399' : '#f2994a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(B.x, B.y); ctx.lineTo(D.x, D.y); ctx.stroke();
+
+    // Flowing particles on center bridge indicating Ig direction
+    if (!sol.balanced) {
+      const dir = sol.IgMicro > 0 ? 1 : -1;
+      const speed = Math.min(2.2, 0.35 + Math.abs(sol.IgMicro) / 2200);
+      for (let i = 0; i < 5; i++) {
+        let u = ((i / 5) + state.flowPhase * speed * dir) % 1;
+        if (u < 0) u += 1;
+        const px = B.x + (D.x - B.x) * u;
+        ctx.fillStyle = '#f2994a';
+        ctx.beginPath(); ctx.arc(px, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Center Galvanometer Badge (G)
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = sol.balanced ? '#34d399' : '#f2994a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = sol.balanced ? '#34d399' : '#f2994a';
+    ctx.font = '700 15px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('G', cx, cy + 5);
+    ctx.font = '600 10.5px ui-monospace, Consolas, monospace';
+    ctx.fillText(sol.balanced ? 'I_g = 0' : `${sol.IgMicro > 0 ? 'B → D' : 'D → B'}`, cx, cy + 36);
+
+    // Nodes A, B, C, D
+    const nodes = [
+      { p: A, name: 'A (+E)', dx: 0, dy: -12 },
+      { p: C, name: 'C (0V)', dx: 0, dy: 20 },
+      { p: B, name: `B (${sol.VB.toFixed(2)}V)`, dx: -44, dy: -12 },
+      { p: D, name: `D (${sol.VD.toFixed(2)}V)`, dx: 46, dy: -12 },
+    ];
+    nodes.forEach(n => {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(n.p.x, n.p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 10.5px ui-monospace, Consolas, monospace';
+      ctx.fillText(n.name, n.p.x + n.dx, n.p.y + n.dy);
+    });
+    ctx.textAlign = 'left';
+    ctx.restore();
+
+    // 2. Precision Center-Zero Galvanometer Dial Card (Right)
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 18, 28, 0.82)';
+    ctx.strokeStyle = sol.balanced ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 163, 184, 0.2)';
+    ctx.lineWidth = sol.balanced ? 1.5 : 1;
+    ctx.beginPath(); ctx.roundRect(rightX, topY, rightW, topH, 12); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 12px "Microsoft YaHei UI", sans-serif';
+    ctx.fillText('高灵敏度指零检流计', rightX + 14, topY + 24);
+
+    const gcx = rightX + rightW / 2;
+    const gcy = topY + topH * 0.64;
+    const gR = Math.min(rightW * 0.41, topH * 0.44);
+
+    // Dial arc background
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.9)';
+    ctx.beginPath();
+    ctx.arc(gcx, gcy, gR + 12, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.lineTo(gcx, gcy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.stroke();
+
+    // Scale ticks (-5 to +5 divisions, nonlinear compressed scale so near-zero is ultra-clear)
+    const startAng = -Math.PI * 0.82;
+    const endAng = -Math.PI * 0.18;
+    for (let i = -20; i <= 20; i++) {
+      const u = (i + 20) / 40;
+      const a = startAng + u * (endAng - startAng);
+      const isMaj = (i % 4 === 0);
+      const isZero = (i === 0);
+      ctx.strokeStyle = isZero ? '#34d399' : (isMaj ? '#cbd5e1' : 'rgba(148,163,184,0.35)');
+      ctx.lineWidth = isZero ? 2.4 : (isMaj ? 1.6 : 1);
+      const rIn = gR - (isMaj ? 14 : 8);
+      ctx.beginPath();
+      ctx.moveTo(gcx + rIn * Math.cos(a), gcy + rIn * Math.sin(a));
+      ctx.lineTo(gcx + gR * Math.cos(a), gcy + gR * Math.sin(a));
+      ctx.stroke();
+      if (isMaj) {
+        const lbl = i === 0 ? '0' : `${i > 0 ? '+' : ''}${i / 4}`;
+        ctx.fillStyle = isZero ? '#34d399' : '#94a3b8';
+        ctx.font = '600 10px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(lbl, gcx + (gR - 25) * Math.cos(a), gcy + (gR - 25) * Math.sin(a) + 3);
+      }
+    }
+
+    // Needle angle smoothly damped
+    const targetNorm = Math.tanh(sol.IgMicro / 3500);
+    state.needleAngle += (targetNorm - state.needleAngle) * 0.22;
+    const needleAng = -Math.PI / 2 + state.needleAngle * (Math.PI * 0.32);
+
+    ctx.strokeStyle = sol.balanced ? '#34d399' : '#f2994a';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(gcx, gcy);
+    ctx.lineTo(gcx + (gR - 6) * Math.cos(needleAng), gcy + (gR - 6) * Math.sin(needleAng));
+    ctx.stroke();
+
+    // Pivot cap
+    ctx.fillStyle = '#e5c07b';
+    ctx.beginPath(); ctx.arc(gcx, gcy, 7, 0, Math.PI * 2); ctx.fill();
+
+    // Balance indicator pill
+    const pillY = topY + topH - 44;
+    ctx.fillStyle = sol.balanced ? 'rgba(52, 211, 153, 0.16)' : 'rgba(242, 153, 74, 0.12)';
+    ctx.strokeStyle = sol.balanced ? 'rgba(52, 211, 153, 0.7)' : 'rgba(242, 153, 74, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(rightX + 24, pillY, rightW - 48, 28, 999); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = sol.balanced ? '#a7f3d0' : '#fed7aa';
+    ctx.font = '700 11.5px "Microsoft YaHei UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(sol.balanced ? '✓ 电桥已平衡  (I_g ≈ 0)' : (sol.IgMicro > 0 ? '偏右 · 需增大比较臂 R_s' : '偏左 · 需减小比较臂 R_s'), gcx, pillY + 18);
+    ctx.textAlign = 'left';
+    ctx.restore();
+
+    // 3. Bottom Balance Curve Ig(Rs)
+    {
+      const cx2 = 24, cy2 = H - 200, cw = stageW - 36, ch = 180;
+      ctx.save();
+      ctx.fillStyle = 'rgba(13, 18, 28, 0.84)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(cx2, cy2, cw, ch, 12); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11.5px "Microsoft YaHei UI", sans-serif';
+      ctx.fillText('检流计电流随比较臂变化曲线  I_g(R_s)', cx2 + 14, cy2 + 22);
+
+      const rsBal = state.Rx / state.ratio;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`平衡零点 R_s* = R_x / k = ${rsBal.toFixed(1)} Ω`, cx2 + cw - 14, cy2 + 22);
+      ctx.textAlign = 'left';
+
+      const gx = cx2 + 52, gy = cy2 + 38, gw = cw - 72, gh = ch - 62;
+      const midY = gy + gh / 2;
+      const rsMin = Math.max(5, rsBal * 0.35);
+      const rsMax = rsBal * 1.85;
+
+      // Zero line
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.32)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(gx, midY); ctx.lineTo(gx + gw, midY); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Compute scale from endpoints
+      const igMin = solveBridge(rsMin).IgMicro;
+      const igMax = solveBridge(rsMax).IgMicro;
+      const maxAbs = Math.max(Math.abs(igMin), Math.abs(igMax), 500);
+
+      ctx.strokeStyle = '#56ccf2';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const u = i / 200;
+        const rsv = rsMin + u * (rsMax - rsMin);
+        const igv = solveBridge(rsv).IgMicro;
+        const x = gx + u * gw;
+        const y = midY - (igv / maxAbs) * (gh * 0.45);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Zero crossing point marker
+      const bx0 = gx + ((rsBal - rsMin) / (rsMax - rsMin)) * gw;
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath(); ctx.arc(bx0, midY, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      // Current Rs dot
+      const curU = Math.max(0, Math.min(1, (sol.Rs - rsMin) / (rsMax - rsMin)));
+      const px = gx + curU * gw;
+      const py = midY - Math.max(-1, Math.min(1, sol.IgMicro / maxAbs)) * (gh * 0.45);
+      ctx.strokeStyle = 'rgba(229, 192, 123, 0.6)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px, gy + gh); ctx.stroke();
+      ctx.fillStyle = sol.balanced ? '#34d399' : '#e5c07b';
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+
+      // Axis ticks
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`+${(maxAbs / 1000).toFixed(1)}mA`, gx - 6, gy + 8);
+      ctx.fillText('0', gx - 8, midY + 3);
+      ctx.fillText(`-${(maxAbs / 1000).toFixed(1)}mA`, gx - 6, gy + gh);
+      ctx.textAlign = 'center';
+      ctx.fillText(`${rsMin.toFixed(0)} Ω`, gx, gy + gh + 15);
+      ctx.fillText(`平衡点 ${rsBal.toFixed(1)} Ω`, bx0, gy + gh + 15);
+      ctx.fillText(`${rsMax.toFixed(0)} Ω`, gx + gw, gy + gh + 15);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+
+    // Update Telemetry DOM
+    const igStr = Math.abs(sol.IgMicro) >= 1000
+      ? `${sol.IgMicro >= 0 ? '+' : ''}${(sol.IgMicro / 1000).toFixed(2)} mA`
+      : `${sol.IgMicro >= 0 ? '+' : ''}${sol.IgMicro.toFixed(1)} μA`;
+    valIg.textContent = igStr;
+    valIg.style.color = sol.balanced ? 'var(--emerald)' : 'var(--amber)';
+    valUbd.textContent = `${sol.Ubd >= 0 ? '+' : ''}${sol.Ubd.toFixed(3)} V`;
+    valRxEst.textContent = `${sol.RxEst.toFixed(1)} Ω`;
+    valRxTrue.textContent = `${state.Rx.toFixed(1)} Ω`;
+    statusBadge.textContent = sol.balanced ? '已平衡' : '调平衡中';
+    statusBadge.style.color = sol.balanced ? 'var(--emerald)' : 'var(--gold)';
+  }
+
+  let lastNow = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+    lastNow = now;
+    state.flowPhase += dt;
+    if (state.autoBalanceTarget !== null) {
+      const cur = getRs();
+      const diff = state.autoBalanceTarget - cur;
+      if (Math.abs(diff) < 0.08) {
+        setRsExact(state.autoBalanceTarget);
+        state.autoBalanceTarget = null;
+      } else {
+        setRsExact(cur + diff * Math.min(1, dt * 6.5));
+      }
+      syncUI();
+    }
+    updateDemo(now);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  syncUI();
+  window.__DEMO_READY = true;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

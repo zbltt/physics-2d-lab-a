@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>杨氏双缝干涉 · 2D 物理实验交互演示</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: rgba(17, 22, 33, 0.88);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e6edf7;
+    --sub: #94a3b8;
+    --cyan: #56ccf2;
+    --gold: #e5c07b;
+    --emerald: #34d399;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, sans-serif;
+    user-select: none;
+  }
+  .app {
+    position: relative; width: 100vw; height: 100vh;
+    background: radial-gradient(circle at 35% 35%, #141b2b 0%, #0b0e14 70%);
+  }
+  #stage { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+  .topbar {
+    position: absolute; top: 14px; left: 18px; right: 316px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none; z-index: 10;
+  }
+  .title-block { pointer-events: auto; }
+  .eyebrow { font-size: 11px; letter-spacing: 0.12em; color: var(--cyan); font-weight: 600; margin-bottom: 3px; }
+  .title { font-size: 20px; font-weight: 700; color: var(--text); }
+  .subtitle { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+  .actions { display: flex; gap: 8px; pointer-events: auto; }
+  .btn {
+    border: 1px solid var(--border); background: rgba(20, 27, 40, 0.86);
+    color: var(--text); padding: 7px 14px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.18s;
+    backdrop-filter: blur(10px);
+  }
+  .btn:hover { border-color: rgba(86, 204, 242, 0.55); background: rgba(30, 41, 59, 0.92); }
+  .btn.primary { background: rgba(86, 204, 242, 0.16); border-color: rgba(86, 204, 242, 0.55); color: #d6f5ff; }
+  .btn.active { background: rgba(52, 211, 153, 0.22); border-color: rgba(52, 211, 153, 0.7); color: #a7f3d0; }
+  .btn.rec-active { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.8); color: #fecaca; }
+
+  .subtitle-banner {
+    position: absolute; top: 68px; left: 50%; transform: translateX(-56%);
+    background: rgba(11, 14, 20, 0.84); border: 1px solid rgba(86, 204, 242, 0.32);
+    color: #dbeafe; font-size: 12.5px; padding: 6px 16px; border-radius: 999px;
+    backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.25s;
+    pointer-events: none; z-index: 12; white-space: nowrap;
+  }
+  .subtitle-banner.show { opacity: 1; }
+
+  .panel {
+    position: absolute; top: 14px; right: 14px; bottom: 14px; width: 292px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; backdrop-filter: blur(14px);
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 11px;
+    overflow-y: auto; z-index: 15; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .panel-title { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+  .badge {
+    font-size: 10px; font-family: ui-monospace, Consolas, monospace;
+    color: var(--cyan); background: rgba(86, 204, 242, 0.12);
+    padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(86, 204, 242, 0.25);
+  }
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card {
+    background: rgba(11, 14, 20, 0.65); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .card-label { font-size: 10.5px; color: var(--sub); margin-bottom: 3px; }
+  .card-val {
+    font-size: 15.5px; font-weight: 700; color: var(--text);
+    font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace;
+  }
+  .sec-title { font-size: 11px; font-weight: 600; color: var(--sub); letter-spacing: 0.06em; }
+  .ctrl { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-row { display: flex; justify-content: space-between; font-size: 12px; }
+  .ctrl-val { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--gold); font-weight: 600; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    background: rgba(148, 163, 184, 0.22); border-radius: 999px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--cyan); border: 2px solid #0b0e14; cursor: pointer;
+    box-shadow: 0 0 8px rgba(86, 204, 242, 0.65);
+  }
+  .spectrum-bar {
+    height: 6px; border-radius: 999px;
+    background: linear-gradient(90deg, #6d28d9 0%, #2563eb 22%, #06b6d4 38%, #22c55e 52%, #eab308 68%, #f97316 82%, #ef4444 100%);
+    opacity: 0.85;
+  }
+  .presets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .chip {
+    border: 1px solid var(--border); background: rgba(15, 23, 42, 0.72);
+    color: var(--sub); font-size: 11px; padding: 6px 6px; border-radius: 7px;
+    cursor: pointer; text-align: center; transition: 0.15s;
+  }
+  .chip:hover { color: var(--text); border-color: rgba(86, 204, 242, 0.45); }
+  .chip.active { background: rgba(86, 204, 242, 0.18); border-color: var(--cyan); color: #e0f7ff; font-weight: 600; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; background: rgba(11, 14, 20, 0.45); padding: 7px 10px;
+    border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .switch {
+    position: relative; width: 34px; height: 18px; background: #334155;
+    border-radius: 999px; cursor: pointer; transition: 0.2s;
+  }
+  .switch.on { background: var(--cyan); }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff; transition: 0.2s;
+  }
+  .switch.on::after { left: 18px; }
+
+  .formula-box {
+    margin-top: auto; background: rgba(11, 14, 20, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px;
+    padding: 9px 11px; font-size: 11.5px; color: var(--sub); line-height: 1.5;
+  }
+  .formula-main {
+    font-family: "Cambria Math", Georgia, serif; font-size: 15px;
+    color: var(--text); font-weight: 600; margin-bottom: 3px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <canvas id="stage"></canvas>
+
+  <div class="topbar">
+    <div class="title-block">
+      <div class="eyebrow">波动光学 · 相干光干涉条纹与光强分布</div>
+      <div class="title">杨氏双缝干涉</div>
+      <div class="subtitle">悬停光屏或下方光强曲线读取任意点光程差 Δr 与相对光强 I / I₀</div>
+    </div>
+    <div class="actions">
+      <button id="btn-demo" class="btn primary">▶ 自动演示</button>
+      <button id="btn-record" class="btn">● 录制演示视频</button>
+    </div>
+  </div>
+
+  <div id="demo-sub" class="subtitle-banner">演示准备中…</div>
+
+  <aside class="panel">
+    <div class="panel-head">
+      <span class="panel-title">光学参量控制</span>
+      <span class="badge">夫琅禾费模型</span>
+    </div>
+
+    <div class="readouts">
+      <div class="card">
+        <div class="card-label">条纹间距 Δx</div>
+        <div id="val-dx" class="card-val" style="color:var(--cyan);">2.37 mm</div>
+      </div>
+      <div class="card">
+        <div class="card-label">探针光程差 Δr</div>
+        <div id="val-dr" class="card-val" style="color:var(--gold);">+1.00 λ</div>
+      </div>
+      <div class="card">
+        <div class="card-label">探针位置 y</div>
+        <div id="val-y" class="card-val">+2.37 mm</div>
+      </div>
+      <div class="card">
+        <div class="card-label">相对光强 I/I₀</div>
+        <div id="val-i" class="card-val" style="color:var(--emerald);">0.985</div>
+      </div>
+    </div>
+
+    <div class="sec-title">常用单色光源</div>
+    <div class="presets">
+      <button class="chip" data-wl="450">蓝紫光 450 nm</button>
+      <button class="chip" data-wl="532">绿激光 532 nm</button>
+      <button class="chip" data-wl="589">钠黄光 589 nm</button>
+      <button class="chip active" data-wl="633">氦氖红 633 nm</button>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>入射光波长 λ</span><span id="lbl-wl" class="ctrl-val">633 nm</span></div>
+      <div class="spectrum-bar"></div>
+      <input id="sl-wl" type="range" min="400" max="700" step="1" value="633" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>双缝间距 d</span><span id="lbl-d" class="ctrl-val">0.40 mm</span></div>
+      <input id="sl-d" type="range" min="0.20" max="1.00" step="0.01" value="0.40" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>双缝到屏距离 L</span><span id="lbl-L" class="ctrl-val">1.50 m</span></div>
+      <input id="sl-L" type="range" min="0.80" max="2.50" step="0.02" value="1.50" />
+    </div>
+
+    <div class="toggle-row">
+      <span>叠加单缝衍射包络</span>
+      <div id="sw-env" class="switch on"></div>
+    </div>
+    <div class="toggle-row">
+      <span>显示相干波前动画</span>
+      <div id="sw-wave" class="switch on"></div>
+    </div>
+
+    <div class="formula-box">
+      <div class="formula-main">Δx = (L / d) · λ</div>
+      <div>当光程差 Δr = kλ 时产生明条纹，Δr = (k+½)λ 时产生暗条纹；条纹间距与波长及屏距成正比、与缝距成反比。</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  const state = {
+    wl: 633,          // nm
+    d: 0.40,          // mm
+    L: 1.50,          // m
+    a: 0.075,         // single slit width mm
+    showEnv: true,
+    showWave: true,
+    probeYmm: 2.37,   // mm on screen (-12 to +12 mm)
+    phase: 0,
+  };
+
+  const slWl = document.getElementById('sl-wl');
+  const slD = document.getElementById('sl-d');
+  const slL = document.getElementById('sl-L');
+  const lblWl = document.getElementById('lbl-wl');
+  const lblD = document.getElementById('lbl-d');
+  const lblL = document.getElementById('lbl-L');
+  const valDx = document.getElementById('val-dx');
+  const valDr = document.getElementById('val-dr');
+  const valY = document.getElementById('val-y');
+  const valI = document.getElementById('val-i');
+  const swEnv = document.getElementById('sw-env');
+  const swWave = document.getElementById('sw-wave');
+  const btnDemo = document.getElementById('btn-demo');
+  const btnRecord = document.getElementById('btn-record');
+  const demoSub = document.getElementById('demo-sub');
+  const chips = Array.from(document.querySelectorAll('.chip'));
+
+  // Accurate visible wavelength (nm) -> RGB
+  function wavelengthToRGB(wl) {
+    let r = 0, g = 0, b = 0;
+    if (wl >= 380 && wl < 440) { r = -(wl - 440) / 60; b = 1; }
+    else if (wl < 490) { g = (wl - 440) / 50; b = 1; }
+    else if (wl < 510) { g = 1; b = -(wl - 510) / 20; }
+    else if (wl < 580) { r = (wl - 510) / 70; g = 1; }
+    else if (wl < 645) { r = 1; g = -(wl - 645) / 65; }
+    else if (wl <= 750) { r = 1; }
+    let f = 1.0;
+    if (wl < 420) f = 0.35 + 0.65 * (wl - 380) / 40;
+    else if (wl > 680) f = 0.35 + 0.65 * (750 - wl) / 70;
+    const gamma = 0.8;
+    const R = Math.round(255 * Math.pow(Math.max(0, r * f), gamma));
+    const G = Math.round(255 * Math.pow(Math.max(0, g * f), gamma));
+    const B = Math.round(255 * Math.pow(Math.max(0, b * f), gamma));
+    return { r: R, g: G, b: B, css: `rgb(${R},${G},${B})` };
+  }
+
+  function fringeSpacingMm() {
+    // dx = (L * lambda) / d ; L in m, wl in nm -> 1e-6 mm, d in mm
+    return (state.L * 1000 * (state.wl * 1e-6)) / state.d;
+  }
+
+  function calcIntensity(yMm) {
+    const theta = Math.atan2(yMm, state.L * 1000);
+    const sinT = Math.sin(theta);
+    const wlMm = state.wl * 1e-6;
+    const alpha = Math.PI * state.d * sinT / wlMm;
+    const interf = Math.cos(alpha) * Math.cos(alpha);
+    let env = 1.0;
+    if (state.showEnv) {
+      const beta = Math.PI * state.a * sinT / wlMm;
+      env = Math.abs(beta) < 1e-6 ? 1.0 : Math.pow(Math.sin(beta) / beta, 2);
+    }
+    return { I: interf * env, env, drLam: (state.d * sinT) / wlMm };
+  }
+
+  function syncUI() {
+    slWl.value = Math.round(state.wl);
+    slD.value = state.d.toFixed(2);
+    slL.value = state.L.toFixed(2);
+    lblWl.textContent = `${Math.round(state.wl)} nm`;
+    lblD.textContent = `${state.d.toFixed(2)} mm`;
+    lblL.textContent = `${state.L.toFixed(2)} m`;
+    chips.forEach(c => c.classList.toggle('active', Math.abs(parseFloat(c.dataset.wl) - state.wl) < 4));
+  }
+
+  slWl.addEventListener('input', () => { state.wl = parseFloat(slWl.value); syncUI(); });
+  slD.addEventListener('input', () => { state.d = parseFloat(slD.value); syncUI(); });
+  slL.addEventListener('input', () => { state.L = parseFloat(slL.value); syncUI(); });
+  chips.forEach(c => c.addEventListener('click', () => { state.wl = parseFloat(c.dataset.wl); syncUI(); }));
+  swEnv.addEventListener('click', () => { state.showEnv = !state.showEnv; swEnv.classList.toggle('on', state.showEnv); });
+  swWave.addEventListener('click', () => { state.showWave = !state.showWave; swWave.classList.toggle('on', state.showWave); });
+
+  let W = 1280, H = 720, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const Y_MAX = 12.0; // +-12 mm displayed
+  canvas.addEventListener('pointermove', (e) => {
+    if (demoRunning) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const stageW = W - 316;
+    const chartTop = H - 208;
+    // Check bottom chart hover
+    if (my > chartTop + 20 && my < H - 20 && mx > 60 && mx < stageW - 24) {
+      const u = (mx - 68) / (stageW - 102);
+      state.probeYmm = Math.max(-Y_MAX, Math.min(Y_MAX, (u * 2 - 1) * Y_MAX));
+    } else if (my > 100 && my < chartTop - 16 && mx > 24 && mx < stageW - 14) {
+      const benchCy = (100 + chartTop - 22) / 2;
+      const halfH = (chartTop - 134) / 2;
+      state.probeYmm = Math.max(-Y_MAX, Math.min(Y_MAX, ((benchCy - my) / halfH) * Y_MAX));
+    }
+  });
+
+  // 16s Auto-Demo
+  let demoRunning = false;
+  let demoStart = 0;
+  function startDemo() {
+    demoRunning = true;
+    demoStart = performance.now();
+    state.wl = 633; state.d = 0.40; state.L = 1.50;
+    state.showEnv = true; swEnv.classList.add('on');
+    state.showWave = true; swWave.classList.add('on');
+    syncUI();
+    btnDemo.classList.add('active'); btnDemo.textContent = '■ 演示运行中';
+    demoSub.classList.add('show');
+  }
+  function stopDemo() {
+    demoRunning = false;
+    btnDemo.classList.remove('active'); btnDemo.textContent = '▶ 自动演示';
+    demoSub.classList.remove('show');
+  }
+  btnDemo.addEventListener('click', () => demoRunning ? stopDemo() : startDemo());
+
+  function updateDemo(now) {
+    if (!demoRunning) return;
+    const t = (now - demoStart) / 1000;
+    if (t >= 16.0) { stopDemo(); return; }
+    if (t < 4.0) {
+      state.wl = 633; state.d = 0.40; state.L = 1.50;
+      state.probeYmm = Math.sin(t * 1.1) * 5.2;
+      demoSub.textContent = '阶段 1/4 · 氦氖红光 (λ = 633 nm)：探针沿屏扫描各级明暗条纹与光程差 Δr';
+    } else if (t < 8.5) {
+      const p = (t - 4.0) / 4.5;
+      state.wl = 633 - p * 188; // 633 -> 445 nm
+      state.probeYmm = fringeSpacingMm();
+      demoSub.textContent = '阶段 2/4 · 波长由红光 633 nm 连续扫至蓝紫光 445 nm：条纹间距 Δx 随 λ 缩小';
+    } else if (t < 12.5) {
+      const p = Math.min(1, (t - 8.5) / 3.2);
+      const ease = p * p * (3 - 2 * p);
+      state.wl = 532;
+      state.d = 0.40 - 0.18 * ease; // 0.40 -> 0.22 mm
+      state.probeYmm = fringeSpacingMm();
+      demoSub.textContent = '阶段 3/4 · 绿激光 (532 nm) 减小双缝间距 d → 0.22 mm：干涉条纹明显展宽';
+    } else {
+      const p = Math.min(1, (t - 12.5) / 2.8);
+      const ease = p * p * (3 - 2 * p);
+      state.wl = 589;
+      state.d = 0.35;
+      state.L = 1.50 + 0.90 * ease; // 1.50 -> 2.40 m
+      state.probeYmm = fringeSpacingMm() * 2;
+      demoSub.textContent = '阶段 4/4 · 钠黄光 (589 nm) 增大屏距 L → 2.40 m：直观验证 Δx = (L / d)·λ';
+    }
+    syncUI();
+  }
+
+  // Record button
+  let recorder = null, chunks = [];
+  btnRecord.addEventListener('click', () => {
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    try {
+      recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm;codecs=vp9' });
+    } catch {
+      recorder = new MediaRecorder(canvas.captureStream(30));
+    }
+    chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const url = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'exp_a2_double_slit.webm'; a.click();
+      URL.revokeObjectURL(url);
+      btnRecord.classList.remove('rec-active'); btnRecord.textContent = '● 录制演示视频';
+    };
+    recorder.start();
+    btnRecord.classList.add('rec-active'); btnRecord.textContent = '■ 停止录制';
+    startDemo();
+    setTimeout(() => { if (recorder && recorder.state === 'recording') recorder.stop(); }, 16200);
+  });
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    const stageW = W - 316;
+    const rgb = wavelengthToRGB(state.wl);
+
+    // Upper Optical Bench Stage
+    const bx = 24, by = 104, bw = stageW - 36, bh = H - 328;
+    const cy = by + bh / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 18, 28, 0.82)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 12); ctx.fill(); ctx.stroke();
+
+    // Optical bench horizontal axis
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.beginPath(); ctx.moveTo(bx + 26, cy); ctx.lineTo(bx + bw - 125, cy); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const laserX = bx + 64;
+    const slitX = bx + 205;
+    const maxScreenX = bx + bw - 148;
+    const minScreenX = slitX + 210;
+    const screenX = minScreenX + ((state.L - 0.80) / 1.70) * (maxScreenX - minScreenX);
+
+    // Visual slit spacing (exaggerated clearly for 2D diagram)
+    const slitSepPx = 18 + (state.d - 0.20) / 0.80 * 38;
+    const s1y = cy - slitSepPx / 2;
+    const s2y = cy + slitSepPx / 2;
+
+    // Laser housing
+    const lg = ctx.createLinearGradient(0, cy - 18, 0, cy + 18);
+    lg.addColorStop(0, '#475569'); lg.addColorStop(1, '#1e293b');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.roundRect(bx + 18, cy - 17, 54, 34, 6); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.stroke();
+    // Laser aperture glow
+    ctx.fillStyle = rgb.css;
+    ctx.shadowColor = rgb.css; ctx.shadowBlur = 14;
+    ctx.fillRect(laserX + 6, cy - 5, 6, 10);
+    ctx.shadowBlur = 0;
+
+    // Collimated beam from laser to double slit
+    const beamGrad = ctx.createLinearGradient(laserX + 12, 0, slitX, 0);
+    beamGrad.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.65)`);
+    beamGrad.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0.22)`);
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(laserX + 12, cy - 6);
+    ctx.lineTo(slitX, s1y - 12);
+    ctx.lineTo(slitX, s2y + 12);
+    ctx.lineTo(laserX + 12, cy + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated coherent wavefronts from S1 and S2
+    if (state.showWave) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(slitX, by + 12, screenX - slitX, bh - 24);
+      ctx.clip();
+      const waveSpacing = 14 + (state.wl - 400) / 300 * 14; // visual wavelength proportional to wl
+      const maxR = Math.hypot(screenX - slitX, bh * 0.65);
+      const offset = (state.phase * waveSpacing) % waveSpacing;
+      ctx.lineWidth = 1.2;
+      for (let r = offset; r < maxR; r += waveSpacing) {
+        const alpha = Math.max(0.04, 0.34 * (1 - r / maxR));
+        ctx.strokeStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha.toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(slitX, s1y, r, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+        ctx.beginPath(); ctx.arc(slitX, s2y, r, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Double slit baffle plate
+    ctx.fillStyle = '#334155';
+    const plateTop = by + 28, plateBot = by + bh - 28;
+    ctx.fillRect(slitX - 4, plateTop, 8, s1y - 4 - plateTop);
+    ctx.fillRect(slitX - 4, s1y + 4, 8, (s2y - 4) - (s1y + 4));
+    ctx.fillRect(slitX - 4, s2y + 4, 8, plateBot - (s2y + 4));
+    ctx.fillStyle = rgb.css;
+    ctx.fillRect(slitX - 2, s1y - 3, 4, 6);
+    ctx.fillRect(slitX - 2, s2y - 3, 4, 6);
+
+    // Probe rays from S1 & S2 to screen point P(y)
+    const screenH = bh - 44;
+    const py = cy - (state.probeYmm / Y_MAX) * (screenH / 2);
+    ctx.strokeStyle = 'rgba(229, 192, 123, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(slitX, s1y); ctx.lineTo(screenX, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(slitX, s2y); ctx.lineTo(screenX, py); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Observing screen bar (side edge)
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(screenX, by + 22, 6, screenH);
+
+    // Enlarged Front-Facing Fringe Projection Strip on Right Side of Optical Bench
+    const stripX = bx + bw - 114;
+    const stripW = 92;
+    const stripY = by + 22;
+    ctx.fillStyle = '#05070b';
+    ctx.fillRect(stripX, stripY, stripW, screenH);
+
+    const rows = Math.floor(screenH);
+    for (let i = 0; i < rows; i++) {
+      const yMm = ((screenH / 2 - i) / (screenH / 2)) * Y_MAX;
+      const { I } = calcIntensity(yMm);
+      const v = Math.pow(Math.max(0, Math.min(1, I)), 0.72);
+      ctx.fillStyle = `rgb(${Math.round(rgb.r * v)},${Math.round(rgb.g * v)},${Math.round(rgb.b * v)})`;
+      ctx.fillRect(stripX + 1, stripY + i, stripW - 2, 1.2);
+    }
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(stripX, stripY, stripW, screenH);
+
+    // Probe crosshair on screen and strip
+    ctx.strokeStyle = '#e5c07b';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(stripX - 6, py); ctx.lineTo(stripX + stripW + 4, py); ctx.stroke();
+    ctx.fillStyle = '#e5c07b';
+    ctx.beginPath(); ctx.arc(screenX + 3, py, 4, 0, Math.PI * 2); ctx.fill();
+
+    // Dimension labels
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11px "Microsoft YaHei UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('单色激光源', bx + 46, cy + 36);
+    ctx.fillText(`双缝 d=${state.d.toFixed(2)}mm`, slitX, plateBot + 16);
+    ctx.fillText(`观察屏 (L=${state.L.toFixed(2)}m)`, screenX, by + bh - 6);
+    ctx.fillText('屏面干涉条纹', stripX + stripW / 2, by + 15);
+    ctx.textAlign = 'left';
+
+    // L bracket line
+    const ly = by + bh - 20;
+    ctx.strokeStyle = 'rgba(86, 204, 242, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(slitX, ly); ctx.lineTo(screenX, ly);
+    ctx.moveTo(slitX, ly - 4); ctx.lineTo(slitX, ly + 4);
+    ctx.moveTo(screenX, ly - 4); ctx.lineTo(screenX, ly + 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // Bottom Synchronized Intensity Distribution Graph I(y)
+    {
+      const cx = 24, cy2 = H - 206, cw = stageW - 36, ch = 186;
+      ctx.save();
+      ctx.fillStyle = 'rgba(13, 18, 28, 0.84)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(cx, cy2, cw, ch, 12); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11.5px "Microsoft YaHei UI", sans-serif';
+      ctx.fillText('光强分布曲线  I(y) / I₀', cx + 14, cy2 + 22);
+
+      const dxMm = fringeSpacingMm();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`相邻明纹间距 Δx = ${dxMm.toFixed(2)} mm   |   λ = ${Math.round(state.wl)} nm`, cx + cw - 14, cy2 + 22);
+      ctx.textAlign = 'left';
+
+      const gx = cx + 44, gy = cy2 + 38, gw = cw - 62, gh = ch - 64;
+      // Axes
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh);
+      ctx.moveTo(gx + gw / 2, gy); ctx.lineTo(gx + gw / 2, gy + gh);
+      ctx.stroke();
+
+      // Axis ticks (-12 to +12 mm)
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      for (let ym = -12; ym <= 12; ym += 4) {
+        const tx = gx + ((ym + Y_MAX) / (2 * Y_MAX)) * gw;
+        ctx.fillText(`${ym > 0 ? '+' : ''}${ym}mm`, tx, gy + gh + 15);
+      }
+      ctx.textAlign = 'right';
+      ctx.fillText('1.0', gx - 7, gy + 6);
+      ctx.fillText('0.5', gx - 7, gy + gh / 2 + 4);
+      ctx.fillText('0', gx - 7, gy + gh + 3);
+      ctx.textAlign = 'left';
+
+      // Diffraction envelope dashed curve
+      if (state.showEnv) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 320; i++) {
+          const u = i / 320;
+          const yMm = (u * 2 - 1) * Y_MAX;
+          const { env } = calcIntensity(yMm);
+          const x = gx + u * gw;
+          const y = gy + gh * (1 - env);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Filled interference curve in real spectral color
+      ctx.beginPath();
+      for (let i = 0; i <= 480; i++) {
+        const u = i / 480;
+        const yMm = (u * 2 - 1) * Y_MAX;
+        const { I } = calcIntensity(yMm);
+        const x = gx + u * gw;
+        const y = gy + gh * (1 - I);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rgb.css;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.lineTo(gx + gw, gy + gh);
+      ctx.lineTo(gx, gy + gh);
+      ctx.closePath();
+      const fillG = ctx.createLinearGradient(0, gy, 0, gy + gh);
+      fillG.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.34)`);
+      fillG.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0.02)`);
+      ctx.fillStyle = fillG;
+      ctx.fill();
+
+      // Delta-x caliper between 0th and 1st order bright fringe
+      if (dxMm < Y_MAX - 0.5) {
+        const x0 = gx + gw / 2;
+        const x1 = gx + ((dxMm + Y_MAX) / (2 * Y_MAX)) * gw;
+        const calY = gy + 10;
+        ctx.strokeStyle = '#56ccf2';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x0, calY); ctx.lineTo(x1, calY);
+        ctx.moveTo(x0, calY - 4); ctx.lineTo(x0, calY + 4);
+        ctx.moveTo(x1, calY - 4); ctx.lineTo(x1, calY + 4);
+        ctx.stroke();
+        ctx.fillStyle = '#56ccf2';
+        ctx.font = '600 10.5px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Δx', (x0 + x1) / 2, calY - 4);
+        ctx.textAlign = 'left';
+      }
+
+      // Probe cursor marker on graph
+      const probe = calcIntensity(state.probeYmm);
+      const px2 = gx + ((state.probeYmm + Y_MAX) / (2 * Y_MAX)) * gw;
+      const py2 = gy + gh * (1 - probe.I);
+      ctx.strokeStyle = 'rgba(229, 192, 123, 0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px2, gy); ctx.lineTo(px2, gy + gh); ctx.stroke();
+      ctx.fillStyle = '#e5c07b';
+      ctx.beginPath(); ctx.arc(px2, py2, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Telemetry DOM update
+      valDx.textContent = `${dxMm.toFixed(2)} mm`;
+      valDr.textContent = `${probe.drLam >= 0 ? '+' : ''}${probe.drLam.toFixed(2)} λ`;
+      valY.textContent = `${state.probeYmm >= 0 ? '+' : ''}${state.probeYmm.toFixed(2)} mm`;
+      valI.textContent = probe.I.toFixed(3);
+    }
+  }
+
+  let lastNow = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+    lastNow = now;
+    state.phase += dt * 1.4;
+    updateDemo(now);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  syncUI();
+  window.__DEMO_READY = true;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

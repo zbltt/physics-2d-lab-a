@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>单摆测重力加速度 · 2D 物理实验交互演示</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg2: #121722;
+    --panel: rgba(17, 22, 33, 0.88);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e6edf7;
+    --sub: #94a3b8;
+    --muted: #64748b;
+    --cyan: #56ccf2;
+    --gold: #e5c07b;
+    --amber: #f2994a;
+    --emerald: #34d399;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+  }
+  .app {
+    position: relative; width: 100vw; height: 100vh; display: flex;
+    background: radial-gradient(circle at 38% 35%, #151d2e 0%, #0b0e14 68%);
+  }
+  #stage {
+    width: 100%; height: 100%; display: block; cursor: grab;
+  }
+  #stage.dragging { cursor: grabbing; }
+
+  .topbar {
+    position: absolute; top: 14px; left: 18px; right: 316px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none; z-index: 10;
+  }
+  .title-block { pointer-events: auto; }
+  .eyebrow {
+    font-size: 11px; letter-spacing: 0.12em; color: var(--cyan);
+    font-weight: 600; text-transform: uppercase; margin-bottom: 3px;
+  }
+  .title { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: 0.02em; }
+  .subtitle { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+  .actions { display: flex; gap: 8px; pointer-events: auto; }
+  .btn {
+    border: 1px solid var(--border); background: rgba(20, 27, 40, 0.85);
+    color: var(--text); padding: 7px 14px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all 0.18s ease; display: inline-flex; align-items: center; gap: 6px;
+    backdrop-filter: blur(10px);
+  }
+  .btn:hover { border-color: rgba(86, 204, 242, 0.55); background: rgba(30, 41, 59, 0.92); }
+  .btn.primary { background: rgba(86, 204, 242, 0.16); border-color: rgba(86, 204, 242, 0.55); color: #d6f5ff; }
+  .btn.active { background: rgba(52, 211, 153, 0.22); border-color: rgba(52, 211, 153, 0.7); color: #a7f3d0; }
+  .btn.rec-active { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.8); color: #fecaca; }
+
+  .subtitle-banner {
+    position: absolute; top: 68px; left: 50%; transform: translateX(-56%);
+    background: rgba(11, 14, 20, 0.82); border: 1px solid rgba(86, 204, 242, 0.3);
+    color: #dbeafe; font-size: 12.5px; padding: 6px 16px; border-radius: 999px;
+    backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.25s;
+    pointer-events: none; z-index: 12; white-space: nowrap;
+  }
+  .subtitle-banner.show { opacity: 1; }
+
+  .panel {
+    position: absolute; top: 14px; right: 14px; bottom: 14px; width: 292px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; backdrop-filter: blur(14px);
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 11px;
+    overflow-y: auto; z-index: 15;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .panel-title { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--text); }
+  .badge {
+    font-size: 10px; font-family: ui-monospace, Consolas, monospace;
+    color: var(--cyan); background: rgba(86, 204, 242, 0.12);
+    padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(86, 204, 242, 0.25);
+  }
+
+  .readouts {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .card {
+    background: rgba(11, 14, 20, 0.65); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px; padding: 8px 10px;
+  }
+  .card-label { font-size: 10.5px; color: var(--sub); margin-bottom: 3px; }
+  .card-val {
+    font-size: 16px; font-weight: 700; color: var(--text);
+    font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace;
+  }
+  .card-val.cyan { color: var(--cyan); }
+  .card-val.gold { color: var(--gold); }
+  .card-val.emerald { color: var(--emerald); }
+  .card-val.amber { color: var(--amber); }
+
+  .sec-title {
+    font-size: 11px; font-weight: 600; color: var(--sub); letter-spacing: 0.06em;
+    margin-top: 2px;
+  }
+  .ctrl { display: flex; flex-direction: column; gap: 5px; }
+  .ctrl-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .ctrl-val {
+    font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums;
+    color: var(--gold); font-weight: 600;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    background: rgba(148, 163, 184, 0.22); border-radius: 999px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--cyan); border: 2px solid #0b0e14; cursor: pointer;
+    box-shadow: 0 0 8px rgba(86, 204, 242, 0.65);
+  }
+
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chip {
+    border: 1px solid var(--border); background: rgba(15, 23, 42, 0.7);
+    color: var(--sub); font-size: 11px; padding: 6px 4px; border-radius: 7px;
+    cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .chip:hover { color: var(--text); border-color: rgba(86, 204, 242, 0.45); }
+  .chip.active {
+    background: rgba(86, 204, 242, 0.18); border-color: var(--cyan);
+    color: #e0f7ff; font-weight: 600;
+  }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--text);
+    background: rgba(11, 14, 20, 0.45); padding: 7px 10px;
+    border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .switch {
+    position: relative; width: 34px; height: 18px; background: #334155;
+    border-radius: 999px; cursor: pointer; transition: 0.2s;
+  }
+  .switch.on { background: var(--cyan); }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff; transition: 0.2s;
+  }
+  .switch.on::after { left: 18px; }
+
+  .formula-box {
+    margin-top: auto; background: rgba(11, 14, 20, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px;
+    padding: 9px 11px; font-size: 11.5px; color: var(--sub); line-height: 1.5;
+  }
+  .formula-main {
+    font-family: "Cambria Math", Georgia, serif; font-size: 15px;
+    color: var(--text); font-weight: 600; margin-bottom: 3px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <canvas id="stage"></canvas>
+
+  <div class="topbar">
+    <div class="title-block">
+      <div class="eyebrow">力学实验 · 简谐振动与重力加速度测量</div>
+      <div class="title">单摆测重力加速度</div>
+      <div class="subtitle">直接拖拽摆球设定初始摆角 · 光电门实时测周期并绘制 θ(t) 波形</div>
+    </div>
+    <div class="actions">
+      <button id="btn-demo" class="btn primary">▶ 自动演示</button>
+      <button id="btn-record" class="btn">● 录制演示视频</button>
+    </div>
+  </div>
+
+  <div id="demo-sub" class="subtitle-banner">演示准备中…</div>
+
+  <aside class="panel">
+    <div class="panel-head">
+      <span class="panel-title">实验参数控制</span>
+      <span class="badge">RK4 精确求解</span>
+    </div>
+
+    <div class="readouts">
+      <div class="card">
+        <div class="card-label">理论周期 T₀</div>
+        <div id="val-t0" class="card-val cyan">2.007 s</div>
+      </div>
+      <div class="card">
+        <div class="card-label">实测周期 T</div>
+        <div id="val-tm" class="card-val gold">2.016 s</div>
+      </div>
+      <div class="card">
+        <div class="card-label">当前摆角 θ</div>
+        <div id="val-theta" class="card-val">15.0°</div>
+      </div>
+      <div class="card">
+        <div class="card-label">反推重力 g_测</div>
+        <div id="val-gmeas" class="card-val emerald">9.71 m/s²</div>
+      </div>
+    </div>
+
+    <div class="sec-title">重力环境预设</div>
+    <div class="presets">
+      <button class="chip active" data-g="9.80">地球 9.80</button>
+      <button class="chip" data-g="1.62">月球 1.62</button>
+      <button class="chip" data-g="3.71">火星 3.71</button>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>摆长 L</span><span id="lbl-L" class="ctrl-val">1.00 m</span></div>
+      <input id="sl-L" type="range" min="0.40" max="2.00" step="0.01" value="1.00" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>初始摆角 θ₀</span><span id="lbl-th0" class="ctrl-val">15°</span></div>
+      <input id="sl-th0" type="range" min="5" max="60" step="1" value="15" />
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-row"><span>重力加速度 g</span><span id="lbl-g" class="ctrl-val">9.80 m/s²</span></div>
+      <input id="sl-g" type="range" min="1.50" max="15.00" step="0.01" value="9.80" />
+    </div>
+
+    <div class="toggle-row">
+      <span>显示速度与回复力矢量</span>
+      <div id="sw-vec" class="switch on"></div>
+    </div>
+    <div class="toggle-row">
+      <span>启用微弱空气阻尼</span>
+      <div id="sw-damp" class="switch"></div>
+    </div>
+
+    <button id="btn-release" class="btn" style="justify-content:center;">↺ 从初始摆角重新释放</button>
+
+    <div class="formula-box">
+      <div class="formula-main">T = 2π √(L / g) &nbsp;·&nbsp; g = 4π²L / T²</div>
+      <div>小角度下周期仅由摆长 L 与重力加速度 g 决定；大摆角时呈现非线性周期增大效应。</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  // Physics State
+  const state = {
+    L: 1.00,           // m
+    g: 9.80,           // m/s^2
+    theta0Deg: 15,     // deg
+    theta: 15 * Math.PI / 180,
+    omega: 0,
+    damping: 0,        // 0 or 0.08
+    showVectors: true,
+    simTime: 0,
+    dragging: false,
+    gateFlash: 0,
+    lastZeroCrossTime: null,
+    measuredT: 2 * Math.PI * Math.sqrt(1.0 / 9.8),
+    history: [],       // {t, theta}
+    pivot: { x: 420, y: 125 },
+    pxPerMeter: 185,
+  };
+
+  // UI refs
+  const slL = document.getElementById('sl-L');
+  const slTh0 = document.getElementById('sl-th0');
+  const slG = document.getElementById('sl-g');
+  const lblL = document.getElementById('lbl-L');
+  const lblTh0 = document.getElementById('lbl-th0');
+  const lblG = document.getElementById('lbl-g');
+  const valT0 = document.getElementById('val-t0');
+  const valTm = document.getElementById('val-tm');
+  const valTheta = document.getElementById('val-theta');
+  const valGmeas = document.getElementById('val-gmeas');
+  const swVec = document.getElementById('sw-vec');
+  const swDamp = document.getElementById('sw-damp');
+  const btnRelease = document.getElementById('btn-release');
+  const btnDemo = document.getElementById('btn-demo');
+  const btnRecord = document.getElementById('btn-record');
+  const demoSub = document.getElementById('demo-sub');
+  const chips = Array.from(document.querySelectorAll('.chip'));
+
+  function theoreticalT0() {
+    return 2 * Math.PI * Math.sqrt(state.L / state.g);
+  }
+  function exactNonlinearT(th0Rad) {
+    // AGM-like high accuracy expansion for pendulum period
+    const s = Math.sin(th0Rad / 2);
+    const s2 = s * s;
+    return theoreticalT0() * (1 + 0.25 * s2 + (9 / 64) * s2 * s2 + (25 / 256) * s2 * s2 * s2);
+  }
+
+  function syncUI() {
+    slL.value = state.L.toFixed(2);
+    slTh0.value = Math.round(state.theta0Deg);
+    slG.value = state.g.toFixed(2);
+    lblL.textContent = `${state.L.toFixed(2)} m`;
+    lblTh0.textContent = `${Math.round(state.theta0Deg)}°`;
+    lblG.textContent = `${state.g.toFixed(2)} m/s²`;
+    chips.forEach(c => {
+      const gv = parseFloat(c.dataset.g);
+      c.classList.toggle('active', Math.abs(gv - state.g) < 0.05);
+    });
+  }
+
+  function releasePendulum(newThetaDeg) {
+    if (typeof newThetaDeg === 'number') state.theta0Deg = newThetaDeg;
+    state.theta = state.theta0Deg * Math.PI / 180;
+    state.omega = 0;
+    state.lastZeroCrossTime = null;
+    state.measuredT = exactNonlinearT(Math.abs(state.theta));
+    syncUI();
+  }
+
+  slL.addEventListener('input', () => {
+    state.L = parseFloat(slL.value);
+    state.measuredT = exactNonlinearT(Math.max(Math.abs(state.theta), state.theta0Deg * Math.PI / 180));
+    syncUI();
+  });
+  slTh0.addEventListener('input', () => {
+    releasePendulum(parseFloat(slTh0.value));
+  });
+  slG.addEventListener('input', () => {
+    state.g = parseFloat(slG.value);
+    state.measuredT = exactNonlinearT(Math.max(Math.abs(state.theta), state.theta0Deg * Math.PI / 180));
+    syncUI();
+  });
+  chips.forEach(c => c.addEventListener('click', () => {
+    state.g = parseFloat(c.dataset.g);
+    state.measuredT = exactNonlinearT(Math.max(Math.abs(state.theta), state.theta0Deg * Math.PI / 180));
+    syncUI();
+  }));
+  swVec.addEventListener('click', () => {
+    state.showVectors = !state.showVectors;
+    swVec.classList.toggle('on', state.showVectors);
+  });
+  swDamp.addEventListener('click', () => {
+    state.damping = state.damping > 0 ? 0 : 0.14;
+    swDamp.classList.toggle('on', state.damping > 0);
+  });
+  btnRelease.addEventListener('click', () => releasePendulum(state.theta0Deg));
+
+  // Direct canvas drag for bob
+  function getBobPos() {
+    const r = Math.min(state.L * state.pxPerMeter, canvas.clientHeight * 0.44);
+    return {
+      x: state.pivot.x + r * Math.sin(state.theta),
+      y: state.pivot.y + r * Math.cos(state.theta),
+      r
+    };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const bob = getBobPos();
+    if (Math.hypot(mx - bob.x, my - bob.y) < 36) {
+      state.dragging = true;
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!state.dragging) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    let ang = Math.atan2(mx - state.pivot.x, Math.max(20, my - state.pivot.y));
+    ang = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, ang));
+    state.theta = ang;
+    state.omega = 0;
+    state.theta0Deg = Math.max(5, Math.min(60, Math.abs(ang * 180 / Math.PI)));
+    syncUI();
+  });
+  canvas.addEventListener('pointerup', () => {
+    if (!state.dragging) return;
+    state.dragging = false;
+    canvas.classList.remove('dragging');
+    state.measuredT = exactNonlinearT(Math.abs(state.theta));
+  });
+
+  // RK4 integrator
+  function rk4Step(dt) {
+    const prevTheta = state.theta;
+    const f = (th, om) => -(state.g / state.L) * Math.sin(th) - state.damping * om;
+
+    const k1t = state.omega;
+    const k1o = f(state.theta, state.omega);
+
+    const k2t = state.omega + 0.5 * dt * k1o;
+    const k2o = f(state.theta + 0.5 * dt * k1t, state.omega + 0.5 * dt * k1o);
+
+    const k3t = state.omega + 0.5 * dt * k2o;
+    const k3o = f(state.theta + 0.5 * dt * k2t, state.omega + 0.5 * dt * k2o);
+
+    const k4t = state.omega + dt * k3o;
+    const k4o = f(state.theta + dt * k3t, state.omega + dt * k3o);
+
+    state.theta += (dt / 6) * (k1t + 2 * k2t + 2 * k3t + k4t);
+    state.omega += (dt / 6) * (k1o + 2 * k2o + 2 * k3o + k4o);
+    state.simTime += dt;
+
+    // Detect photogate crossing at theta = 0
+    if ((prevTheta < 0 && state.theta >= 0) || (prevTheta > 0 && state.theta <= 0)) {
+      state.gateFlash = 1.0;
+      if (state.lastZeroCrossTime !== null) {
+        const halfT = state.simTime - state.lastZeroCrossTime;
+        if (halfT > 0.25 && halfT < 8.0) {
+          state.measuredT = state.measuredT * 0.35 + (halfT * 2) * 0.65;
+        }
+      }
+      state.lastZeroCrossTime = state.simTime;
+    }
+  }
+
+  // Choreographed 16s Auto-Demo
+  let demoRunning = false;
+  let demoStart = 0;
+  let lastStage = -1;
+
+  function startDemo() {
+    demoRunning = true;
+    demoStart = performance.now();
+    lastStage = -1;
+    state.damping = 0;
+    swDamp.classList.remove('on');
+    state.showVectors = true;
+    swVec.classList.add('on');
+    state.L = 1.00;
+    state.g = 9.80;
+    releasePendulum(15);
+    state.history = [];
+    btnDemo.classList.add('active');
+    btnDemo.textContent = '■ 演示运行中';
+    demoSub.classList.add('show');
+  }
+  function stopDemo() {
+    demoRunning = false;
+    btnDemo.classList.remove('active');
+    btnDemo.textContent = '▶ 自动演示';
+    demoSub.classList.remove('show');
+  }
+  btnDemo.addEventListener('click', () => demoRunning ? stopDemo() : startDemo());
+
+  function updateDemo(now) {
+    if (!demoRunning) return;
+    const t = (now - demoStart) / 1000;
+    if (t >= 16.0) { stopDemo(); return; }
+
+    if (t < 4.0) {
+      demoSub.textContent = '阶段 1/4 · 标准小摆角单摆 (L = 1.00 m, θ₀ = 15°)：光电门精确测量周期 T ≈ 2.01 s';
+    } else if (t < 8.5) {
+      const p = Math.min(1, (t - 4.0) / 2.2);
+      const ease = p * p * (3 - 2 * p);
+      state.L = 1.00 - 0.55 * ease;
+      state.measuredT = exactNonlinearT(Math.max(Math.abs(state.theta), 15 * Math.PI / 180));
+      syncUI();
+      demoSub.textContent = '阶段 2/4 · 缩短摆长至 L = 0.45 m：周期按 T ∝ √L 明显缩短，波形频率加快';
+    } else if (t < 12.5) {
+      if (lastStage !== 2) {
+        lastStage = 2;
+        state.L = 1.10;
+        state.g = 1.62;
+        releasePendulum(22);
+      }
+      demoSub.textContent = '阶段 3/4 · 切换月球重力环境 (g = 1.62 m/s²)：回复力减小，周期显著拉长至 T ≈ 5.23 s';
+    } else {
+      if (lastStage !== 3) {
+        lastStage = 3;
+        state.L = 1.00;
+        state.g = 9.80;
+        releasePendulum(52);
+      }
+      demoSub.textContent = '阶段 4/4 · 地球环境大摆角 (θ₀ = 52°)：偏离小角近似，实测周期 T 大于理论 T₀';
+    }
+  }
+
+  // Built-in MediaRecorder
+  let recorder = null;
+  let chunks = [];
+  btnRecord.addEventListener('click', () => {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+      return;
+    }
+    try {
+      const stream = canvas.captureStream(30);
+      recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
+    } catch {
+      const stream = canvas.captureStream(30);
+      recorder = new MediaRecorder(stream);
+    }
+    chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'exp_a1_pendulum.webm'; a.click();
+      URL.revokeObjectURL(url);
+      btnRecord.classList.remove('rec-active');
+      btnRecord.textContent = '● 录制演示视频';
+    };
+    recorder.start();
+    btnRecord.classList.add('rec-active');
+    btnRecord.textContent = '■ 停止录制';
+    startDemo();
+    setTimeout(() => { if (recorder && recorder.state === 'recording') recorder.stop(); }, 16200);
+  });
+
+  // Resize
+  let W = 1280, H = 720, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const stageW = W - 310;
+    state.pivot.x = stageW * 0.44;
+    state.pivot.y = 122;
+    state.pxPerMeter = Math.min(185, (H - 350) / 1.45);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function drawArrow(x1, y1, x2, y2, color, label) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 6) return;
+    const ang = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 9 * Math.cos(ang - 0.4), y2 - 9 * Math.sin(ang - 0.4));
+    ctx.lineTo(x2 - 9 * Math.cos(ang + 0.4), y2 - 9 * Math.sin(ang + 0.4));
+    ctx.closePath();
+    ctx.fill();
+    if (label) {
+      ctx.font = '600 11px ui-monospace, Consolas, monospace';
+      ctx.fillText(label, x2 + 6, y2 + 4);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    const stageW = W - 316;
+
+    // Subtle scientific grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.055)';
+    ctx.lineWidth = 1;
+    for (let x = 24; x < stageW; x += 36) {
+      ctx.beginPath(); ctx.moveTo(x, 80); ctx.lineTo(x, H - 18); ctx.stroke();
+    }
+    for (let y = 80; y < H - 18; y += 36) {
+      ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(stageW, y); ctx.stroke();
+    }
+    ctx.restore();
+
+    const px = state.pivot.x;
+    const py = state.pivot.y;
+    const bob = getBobPos();
+
+    // Precision metallic laboratory gantry
+    ctx.save();
+    const baseY = py + Math.min(2.0 * state.pxPerMeter, H * 0.44) + 52;
+    // Vertical pillar on left of gantry
+    const pillarX = px - 220;
+    const pillarGrad = ctx.createLinearGradient(pillarX - 8, 0, pillarX + 8, 0);
+    pillarGrad.addColorStop(0, '#2a3342');
+    pillarGrad.addColorStop(0.45, '#5b6b82');
+    pillarGrad.addColorStop(1, '#1e2633');
+    ctx.fillStyle = pillarGrad;
+    ctx.fillRect(pillarX - 7, py - 18, 14, baseY - py + 18);
+
+    // Millimeter ruler ticks along pillar
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+    ctx.lineWidth = 1;
+    for (let yy = py; yy <= baseY - 12; yy += 12) {
+      const maj = ((yy - py) % 60 === 0);
+      ctx.beginPath();
+      ctx.moveTo(pillarX + 7, yy);
+      ctx.lineTo(pillarX + (maj ? 17 : 12), yy);
+      ctx.stroke();
+    }
+
+    // Horizontal top beam
+    const beamGrad = ctx.createLinearGradient(0, py - 16, 0, py);
+    beamGrad.addColorStop(0, '#475569');
+    beamGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.roundRect(pillarX - 16, py - 16, 280, 16, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.stroke();
+
+    // Heavy anodized base plate
+    const baseGrad = ctx.createLinearGradient(0, baseY, 0, baseY + 18);
+    baseGrad.addColorStop(0, '#334155');
+    baseGrad.addColorStop(1, '#141b26');
+    ctx.fillStyle = baseGrad;
+    ctx.beginPath();
+    ctx.roundRect(pillarX - 36, baseY, 440, 18, 5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.stroke();
+
+    // Protractor arc around pivot
+    const arcR = 88;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(px, py, arcR, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+
+    // Equilibrium dashed vertical line
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(86, 204, 242, 0.32)';
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px, baseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Active angle wedge
+    ctx.fillStyle = 'rgba(86, 204, 242, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    const a0 = Math.PI / 2;
+    const a1 = Math.PI / 2 - state.theta;
+    ctx.arc(px, py, arcR, Math.min(a0, a1), Math.max(a0, a1));
+    ctx.closePath();
+    ctx.fill();
+
+    // Angle readout next to arc
+    ctx.fillStyle = '#56ccf2';
+    ctx.font = '600 12px ui-monospace, Consolas, monospace';
+    ctx.fillText(`θ = ${(state.theta * 180 / Math.PI).toFixed(1)}°`, px + (state.theta >= 0 ? 16 : -78), py + arcR + 18);
+
+    // Photogate sensor at equilibrium lowest point
+    const gateY = py + bob.r;
+    const flash = state.gateFlash;
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = flash > 0.1 ? `rgba(52, 211, 153, ${0.4 + 0.6 * flash})` : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px - 22, gateY + 24, 44, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Laser gate beam
+    ctx.strokeStyle = flash > 0.1 ? `rgba(52, 211, 153, ${0.35 + 0.65 * flash})` : 'rgba(242, 153, 74, 0.35)';
+    ctx.beginPath();
+    ctx.moveTo(px, gateY - 22);
+    ctx.lineTo(px, gateY + 24);
+    ctx.stroke();
+    ctx.fillStyle = flash > 0.1 ? '#34d399' : '#64748b';
+    ctx.font = '600 10px "Microsoft YaHei UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('光电门传感器', px, gateY + 50);
+    ctx.textAlign = 'left';
+
+    // Pendulum swing arc guide
+    ctx.strokeStyle = 'rgba(229, 192, 123, 0.15)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const maxA = Math.max(Math.abs(state.theta), state.theta0Deg * Math.PI / 180);
+    ctx.arc(px, py, bob.r, Math.PI / 2 - maxA, Math.PI / 2 + maxA);
+    ctx.stroke();
+
+    // Taut suspension wire
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(bob.x, bob.y);
+    ctx.stroke();
+
+    // Pivot pin
+    ctx.fillStyle = '#e5c07b';
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0b0e14'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Vectors on bob (velocity & tangential restoring force)
+    if (state.showVectors) {
+      const vt = state.omega * state.L;
+      const vScale = 28;
+      const tx = Math.cos(state.theta);
+      const ty = -Math.sin(state.theta);
+      drawArrow(bob.x, bob.y, bob.x + tx * vt * vScale, bob.y + ty * vt * vScale, '#56ccf2', 'v');
+      const ft = -state.g * Math.sin(state.theta);
+      const fScale = 12;
+      drawArrow(bob.x, bob.y, bob.x + tx * ft * fScale, bob.y + ty * ft * fScale, '#f2994a', 'F_t');
+    }
+
+    // Metallic brushed pendulum bob
+    const bobR = 17;
+    const bg = ctx.createRadialGradient(bob.x - 5, bob.y - 5, 2, bob.x, bob.y, bobR);
+    bg.addColorStop(0, '#fef3c7');
+    bg.addColorStop(0.45, '#d4a65a');
+    bg.addColorStop(1, '#5c4218');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bob.x, bob.y, bobR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Length dimension label
+    const midX = (px + bob.x) / 2 + (state.theta >= 0 ? 12 : -58);
+    const midY = (py + bob.y) / 2;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 11.5px ui-monospace, Consolas, monospace';
+    ctx.fillText(`L=${state.L.toFixed(2)}m`, midX, midY);
+    ctx.restore();
+
+    // Mechanical Energy Bar Widget (upper-right of stage)
+    {
+      const ex = stageW - 190, ey = 104, ew = 166, eh = 136;
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 20, 30, 0.78)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(ex, ey, ew, eh, 10); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 11px "Microsoft YaHei UI", sans-serif';
+      ctx.fillText('实时机械能分布', ex + 12, ey + 21);
+
+      const m = 1.0;
+      const h = state.L * (1 - Math.cos(state.theta));
+      const Ep = m * state.g * h;
+      const Ek = 0.5 * m * Math.pow(state.L * state.omega, 2);
+      const Et = Math.max(0.0001, Ep + Ek);
+      const maxE = Math.max(Et, m * state.g * state.L * (1 - Math.cos(state.theta0Deg * Math.PI / 180)), 0.05);
+
+      const bars = [
+        { name: '动能 Ek', val: Ek, color: '#56ccf2' },
+        { name: '势能 Ep', val: Ep, color: '#f2994a' },
+        { name: '总机械能 E', val: Et, color: '#34d399' },
+      ];
+      bars.forEach((b, i) => {
+        const by = ey + 38 + i * 31;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px "Microsoft YaHei UI", sans-serif';
+        ctx.fillText(b.name, ex + 12, by + 9);
+        ctx.fillStyle = 'rgba(148,163,184,0.14)';
+        ctx.beginPath(); ctx.roundRect(ex + 12, by + 14, ew - 24, 7, 3); ctx.fill();
+        ctx.fillStyle = b.color;
+        const bw = Math.max(2, Math.min(1, b.val / maxE) * (ew - 24));
+        ctx.beginPath(); ctx.roundRect(ex + 12, by + 14, bw, 7, 3); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // Bottom real-time theta(t) Scientific Chart
+    {
+      const cx = 24, cy = H - 186, cw = stageW - 36, ch = 166;
+      ctx.save();
+      ctx.fillStyle = 'rgba(13, 18, 28, 0.84)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 12); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11.5px "Microsoft YaHei UI", sans-serif';
+      ctx.fillText('实时摆角波形  θ(t)', cx + 14, cy + 22);
+
+      const t0 = theoreticalT0();
+      const diffPct = ((state.measuredT - t0) / t0) * 100;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`T₀ = ${t0.toFixed(3)}s  |  T = ${state.measuredT.toFixed(3)}s  (Δ = ${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(2)}%)`, cx + cw - 14, cy + 22);
+      ctx.textAlign = 'left';
+
+      const gx = cx + 46, gy = cy + 34, gw = cw - 62, gh = ch - 52;
+      const midY = gy + gh / 2;
+      // Zero axis & grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      ctx.beginPath(); ctx.moveTo(gx, midY); ctx.lineTo(gx + gw, midY); ctx.stroke();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + gw, gy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx, gy + gh); ctx.lineTo(gx + gw, gy + gh); ctx.stroke();
+
+      const maxDeg = Math.max(25, Math.ceil(state.theta0Deg / 10) * 10 + 5);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      ctx.fillText(`+${maxDeg}°`, cx + 8, gy + 8);
+      ctx.fillText(`0°`, cx + 22, midY + 4);
+      ctx.fillText(`-${maxDeg}°`, cx + 8, gy + gh);
+
+      const windowSec = 10.0;
+      const tEnd = state.simTime;
+      const tStart = tEnd - windowSec;
+
+      if (state.history.length > 1) {
+        ctx.strokeStyle = '#56ccf2';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < state.history.length; i++) {
+          const pt = state.history[i];
+          if (pt.t < tStart) continue;
+          const x = gx + ((pt.t - tStart) / windowSec) * gw;
+          const deg = pt.theta * 180 / Math.PI;
+          const y = midY - (deg / maxDeg) * (gh / 2);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Current point dot
+        const last = state.history[state.history.length - 1];
+        const lx = gx + gw;
+        const ly = midY - ((last.theta * 180 / Math.PI) / maxDeg) * (gh / 2);
+        ctx.fillStyle = '#e5c07b';
+        ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Update numeric telemetry DOM
+    const t0 = theoreticalT0();
+    const gMeas = (4 * Math.PI * Math.PI * state.L) / (state.measuredT * state.measuredT);
+    valT0.textContent = `${t0.toFixed(3)} s`;
+    valTm.textContent = `${state.measuredT.toFixed(3)} s`;
+    valTheta.textContent = `${(state.theta * 180 / Math.PI).toFixed(1)}°`;
+    valGmeas.textContent = `${gMeas.toFixed(2)} m/s²`;
+  }
+
+  let lastNow = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+    lastNow = now;
+
+    updateDemo(now);
+
+    if (!state.dragging) {
+      const sub = 6;
+      for (let i = 0; i < sub; i++) rk4Step(dt / sub);
+    }
+    state.gateFlash = Math.max(0, state.gateFlash - dt * 2.4);
+
+    state.history.push({ t: state.simTime, theta: state.theta });
+    const cutoff = state.simTime - 11.0;
+    while (state.history.length > 0 && state.history[0].t < cutoff) state.history.shift();
+
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  syncUI();
+  window.__DEMO_READY = true;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>大学物理 2D 交互演示系统 · 作业 A</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, sans-serif;
+    background: #ffffff; color: #1d1d1f; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; padding: 56px 24px;
+  }
+  .eyebrow { font-size: 13px; color: #6e6e73; margin-bottom: 10px; }
+  h1 { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; text-align: center; }
+  .sub { font-size: 16px; color: #6e6e73; margin-bottom: 44px; text-align: center; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 24px; width: 100%; max-width: 1040px;
+  }
+  .card {
+    background: #f5f5f7; border-radius: 20px; padding: 28px;
+    text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 12px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,0.08); }
+  .pill {
+    align-self: flex-start; background: #ebf3fe; color: #0071e3;
+    font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+  }
+  .card h2 { font-size: 20px; font-weight: 700; }
+  .card p { font-size: 14px; color: #6e6e73; line-height: 1.6; flex: 1; }
+  .cta {
+    align-self: flex-start; margin-top: 8px; background: #0071e3; color: #fff;
+    font-size: 13px; font-weight: 600; padding: 9px 18px; border-radius: 999px;
+  }
+</style>
+</head>
+<body>
+  <div class="eyebrow">沈阳航空航天大学 · 大学物理实验</div>
+  <h1>大学物理 2D 交互演示系统</h1>
+  <div class="sub">三个实时可调参数的二维物理实验交互演示</div>
+  <div class="grid">
+    <a class="card" href="./exp_a1_pendulum.html">
+      <span class="pill">实验一 · 力学</span>
+      <h2>单摆测重力加速度</h2>
+      <p>支持直接拖拽摆球设定摆角，通过光电门实时测量周期并绘制 θ(t) 波形与机械能分布。</p>
+      <span class="cta">打开实时交互模型 ↗</span>
+    </a>
+    <a class="card" href="./exp_a2_double_slit.html">
+      <span class="pill">实验二 · 光学</span>
+      <h2>杨氏双缝干涉</h2>
+      <p>实时模拟真实光谱色彩的相干波前与干涉明暗条纹，联动光强分布曲线与光程差探针。</p>
+      <span class="cta">打开实时交互模型 ↗</span>
+    </a>
+    <a class="card" href="./exp_a3_wheatstone.html">
+      <span class="pill">实验三 · 电磁学</span>
+      <h2>惠斯通电桥测电阻</h2>
+      <p>精准求解电桥回路节点电位与检流计偏转电流，支持比例臂切换与零示法平衡测量。</p>
+      <span class="cta">打开实时交互模型 ↗</span>
+    </a>
+  </div>
+</body>
+</html>
